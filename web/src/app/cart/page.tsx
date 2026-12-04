@@ -4,7 +4,19 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getCart, removeFromCart } from "@/lib/api";
 import { useAuthStore } from "@/lib/store";
 import Link from "next/link";
-import { Trash2, ShoppingBag, ArrowRight } from "lucide-react";
+import { Trash2 } from "lucide-react";
+import ProductImage from "@/components/ProductImage";
+import { formatINR } from "@/lib/format";
+
+function EmptyState({ title, text, href, action }: { title: string; text: string; href: string; action: string }) {
+  return (
+    <div className="mx-auto max-w-md px-4 py-24 text-center">
+      <h1 className="font-display text-3xl">{title}</h1>
+      <p className="mt-2 text-muted">{text}</p>
+      <Link href={href} className="btn btn-primary mt-6">{action}</Link>
+    </div>
+  );
+}
 
 export default function CartPage() {
   const { user } = useAuthStore();
@@ -22,23 +34,14 @@ export default function CartPage() {
   });
 
   if (!user) {
-    return (
-      <div className="text-center py-24">
-        <div className="text-6xl mb-4">🛒</div>
-        <h2 className="text-2xl font-bold text-stone-700 mb-2">Your cart is waiting</h2>
-        <p className="text-stone-500 mb-6">Please login to view your cart</p>
-        <Link href="/login" className="bg-rose-600 hover:bg-rose-700 text-white font-bold px-8 py-3 rounded-full transition-all">
-          Login
-        </Link>
-      </div>
-    );
+    return <EmptyState title="Log in to see your cart" text="Your cart is saved to your account." href="/login" action="Log in" />;
   }
 
   if (isLoading) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-10">
+      <div className="mx-auto max-w-4xl px-4 py-10">
         {[...Array(3)].map((_, i) => (
-          <div key={i} className="h-24 bg-stone-100 rounded-2xl mb-4 animate-pulse" />
+          <div key={i} className="mb-4 h-24 animate-pulse rounded-md bg-thread/60" />
         ))}
       </div>
     );
@@ -48,86 +51,69 @@ export default function CartPage() {
   const subtotal = data?.subtotal ?? 0;
 
   if (items.length === 0) {
-    return (
-      <div className="text-center py-24">
-        <div className="text-6xl mb-4">🛍️</div>
-        <h2 className="text-2xl font-bold text-stone-700 mb-2">Your cart is empty</h2>
-        <p className="text-stone-500 mb-6">Add some beautiful pieces to get started</p>
-        <Link href="/products" className="bg-rose-600 hover:bg-rose-700 text-white font-bold px-8 py-3 rounded-full transition-all inline-flex items-center gap-2">
-          <ShoppingBag size={18} /> Shop Now
-        </Link>
-      </div>
-    );
+    return <EmptyState title="Your cart is empty" text="Pieces you add will show up here." href="/products" action="Shop the collection" />;
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-10">
-      <h1 className="text-3xl font-bold text-stone-800 mb-8">
-        Your Cart{" "}
-        <span className="text-stone-400 text-xl font-normal">({items.length} items)</span>
-      </h1>
-      <div className="grid md:grid-cols-3 gap-8">
-        <div className="md:col-span-2 space-y-4">
-          {items.map((item) => {
-            const emoji =
-              item.name?.toLowerCase().includes("saree") ? "🥻" :
-              item.name?.toLowerCase().includes("lehenga") ? "👗" :
-              item.name?.toLowerCase().includes("kurta") ? "👘" :
-              item.name?.toLowerCase().includes("necklace") || item.name?.toLowerCase().includes("kundan") ? "💎" : "👚";
-            return (
-              <div key={item.id} className="bg-white rounded-2xl p-4 flex gap-4 items-center border border-stone-100 shadow-sm">
-                <div className="w-16 h-16 bg-gradient-to-br from-rose-50 to-amber-50 rounded-xl flex items-center justify-center text-3xl flex-shrink-0">
-                  {emoji}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-semibold text-stone-800 text-sm truncate">{item.name}</h3>
-                  <p className="text-xs text-stone-500 mt-0.5">
-                    {item.size && `Size: ${item.size}`}
-                    {item.size && item.color && " · "}
-                    {item.color && `Color: ${item.color}`}
-                  </p>
-                  <p className="text-xs text-stone-400 mt-0.5">Qty: {item.quantity}</p>
-                </div>
-                <div className="text-right flex-shrink-0">
-                  <p className="font-bold text-stone-900">₹{item.line_total.toLocaleString("en-IN")}</p>
-                  <p className="text-xs text-stone-400">₹{item.unit_price.toLocaleString("en-IN")} each</p>
-                  <button
-                    onClick={() => removeMutation.mutate(item.id)}
-                    disabled={removeMutation.isPending}
-                    className="mt-2 text-rose-400 hover:text-rose-600 transition-colors"
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                </div>
+    <div className="mx-auto max-w-5xl px-4 py-10">
+      <h1 className="font-display text-4xl">Your cart</h1>
+      <p className="mt-1 text-muted">
+        {items.length} {items.length === 1 ? "item" : "items"}
+      </p>
+
+      <div className="mt-8 grid gap-8 md:grid-cols-3">
+        <ul className="md:col-span-2">
+          {items.map((item) => (
+            <li key={item.id} className="flex gap-4 border-b border-thread py-4 first:border-t">
+              <div className="h-24 w-[4.5rem] shrink-0 overflow-hidden rounded-md border border-thread">
+                <ProductImage alt={item.name} compact />
               </div>
-            );
-          })}
-        </div>
-        <div className="md:col-span-1">
-          <div className="bg-white rounded-2xl p-6 border border-stone-100 shadow-sm sticky top-24">
-            <h2 className="font-bold text-stone-800 text-lg mb-4">Order Summary</h2>
-            <div className="space-y-3 text-sm">
-              <div className="flex justify-between text-stone-600">
-                <span>Subtotal</span>
-                <span>₹{subtotal.toLocaleString("en-IN")}</span>
+              <div className="min-w-0 flex-1">
+                <Link href={`/products/${item.product_id}`} className="font-medium leading-snug hover:text-arakku hover:underline">
+                  {item.name}
+                </Link>
+                <p className="mt-1 text-sm text-muted">
+                  {[item.size && `Size ${item.size}`, item.color, `Qty ${item.quantity}`].filter(Boolean).join(", ")}
+                </p>
+                <p className="mt-1 text-sm text-muted">{formatINR(item.unit_price)} each</p>
               </div>
-              <div className="flex justify-between text-stone-600">
-                <span>Delivery</span>
-                <span className="text-green-600 font-medium">FREE</span>
+              <div className="flex shrink-0 flex-col items-end justify-between">
+                <p className="font-semibold">{formatINR(item.line_total)}</p>
+                <button
+                  onClick={() => removeMutation.mutate(item.id)}
+                  disabled={removeMutation.isPending}
+                  aria-label={`Remove ${item.name}`}
+                  className="flex h-11 w-11 items-center justify-center rounded-md text-muted hover:bg-thread/50 hover:text-rani"
+                >
+                  <Trash2 size={18} />
+                </button>
               </div>
-              <div className="border-t border-stone-100 pt-3 flex justify-between font-bold text-stone-900 text-base">
-                <span>Total</span>
-                <span>₹{subtotal.toLocaleString("en-IN")}</span>
+            </li>
+          ))}
+        </ul>
+
+        <div>
+          <div className="panel p-6 md:sticky md:top-24">
+            <h2 className="text-lg font-semibold">Order summary</h2>
+            <dl className="mt-4 space-y-3">
+              <div className="flex justify-between text-muted">
+                <dt>Subtotal</dt>
+                <dd>{formatINR(subtotal)}</dd>
               </div>
-            </div>
-            <Link
-              href="/checkout"
-              className="mt-6 w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 transition-all"
-            >
-              Checkout <ArrowRight size={16} />
+              <div className="flex justify-between text-muted">
+                <dt>Delivery</dt>
+                <dd className="font-medium text-leaf">Free</dd>
+              </div>
+              <div className="flex justify-between border-t border-thread pt-3 text-lg font-semibold">
+                <dt>Total</dt>
+                <dd>{formatINR(subtotal)}</dd>
+              </div>
+            </dl>
+            <Link href="/checkout" className="btn btn-primary mt-6 w-full py-3.5">
+              Go to checkout
             </Link>
-            <Link href="/products" className="mt-3 w-full text-center text-sm text-stone-500 hover:text-rose-600 block">
-              ← Continue Shopping
+            <Link href="/products" className="mt-4 block text-center text-sm font-medium underline hover:text-arakku">
+              Keep shopping
             </Link>
           </div>
         </div>
