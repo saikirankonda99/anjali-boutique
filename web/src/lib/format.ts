@@ -1,0 +1,34 @@
+// Prices arrive from the API as numbers, but Postgres numerics can also come
+// through as strings, so convert before formatting.
+export function formatINR(value: number | string | null | undefined): string {
+  const amount = Number(value ?? 0);
+  return `₹${(Number.isFinite(amount) ? amount : 0).toLocaleString("en-IN")}`;
+}
+
+// Colours for each category: a pale tint for image placeholders and a strong
+// body-and-border pair for the category tiles, like a saree and its border.
+export interface CategoryColors {
+  tint: string;
+  body: string;
+  border: string;
+  text: string;
+}
+
+const CATEGORY_COLORS: Record<string, CategoryColors> = {
+  sarees: { tint: "#f6e4e2", body: "#7a1f2b", border: "#0f4a3c", text: "#fffdf9" },
+  lehengas: { tint: "#f8e3ec", body: "#a8124a", border: "#e2a72e", text: "#fffdf9" },
+  kurtas: { tint: "#e1eee8", body: "#0f4a3c", border: "#e2a72e", text: "#fffdf9" },
+  "salwar-suits": { tint: "#fbefd3", body: "#e2a72e", border: "#7a1f2b", text: "#2a1a1c" },
+  accessories: { tint: "#e5e8f3", body: "#2c3a7a", border: "#c9a227", text: "#fffdf9" },
+};
+
+const DEFAULT_COLORS: CategoryColors = {
+  tint: "#f1ebe4",
+  body: "#2a1a1c",
+  border: "#c9a227",
+  text: "#fffdf9",
+};
+
+export function categoryColors(slug: string | null | undefined): CategoryColors {
+  return (slug && CATEGORY_COLORS[slug]) || DEFAULT_COLORS;
+}

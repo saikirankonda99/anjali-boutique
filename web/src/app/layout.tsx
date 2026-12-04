@@ -1,14 +1,31 @@
-import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "./providers";
 import Header from "@/components/Header";
+import Footer from "@/components/Footer";
 
-const inter = Inter({ subsets: ["latin"] });
+const description =
+  "Sarees, lehengas and kurtas from Anjali Boutique, a family tailoring shop of 27 years. Cash on delivery.";
 
 export const metadata: Metadata = {
-  title: "Anjali Boutique | Tradition meets Style",
-  description: "Premium Indian ethnic wear — sarees, lehengas, kurtas and more.",
+  metadataBase: new URL("https://anjali-boutique.vercel.app"),
+  title: {
+    default: "Anjali Boutique | Sarees, lehengas and kurtas",
+    template: "%s | Anjali Boutique",
+  },
+  description,
+  openGraph: {
+    title: "Anjali Boutique",
+    description,
+    url: "/",
+    siteName: "Anjali Boutique",
+    locale: "en_IN",
+    type: "website",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#7a1f2b",
 };
 
 export default function RootLayout({
@@ -18,13 +35,11 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={`${inter.className} bg-stone-50 text-stone-900`}>
+      <body className="font-sans antialiased">
         <Providers>
           <Header />
-          <main className="min-h-screen">{children}</main>
-          <footer className="bg-stone-800 text-stone-300 text-center py-6 mt-16 text-sm">
-            © 2026 Anjali Boutique. Made with 🌸 in India.
-          </footer>
+          <main className="min-h-[70vh]">{children}</main>
+          <Footer />
         </Providers>
       </body>
     </html>

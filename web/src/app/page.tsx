@@ -1,69 +1,22 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { getProducts, getCategories, type Product } from "@/lib/api";
+import { getProducts, getCategories } from "@/lib/api";
 import Link from "next/link";
-import { ShoppingBag, ArrowRight } from "lucide-react";
+import ProductCard from "@/components/ProductCard";
+import TempleBorder from "@/components/TempleBorder";
+import { categoryColors } from "@/lib/format";
 
-function ProductCard({ product }: { product: Product }) {
-  const price = product.discount_price ?? product.price;
-  const hasDiscount = product.discount_price !== null;
-  const discountPct = hasDiscount
-    ? Math.round(((product.price - product.discount_price!) / product.price) * 100)
-    : 0;
-
-  return (
-    <Link href={`/products/${product.id}`}>
-      <div className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-1 group cursor-pointer border border-stone-100">
-        <div className="h-52 bg-gradient-to-br from-rose-50 via-orange-50 to-amber-50 relative flex items-center justify-center">
-          {hasDiscount && (
-            <span className="absolute top-3 left-3 bg-rose-600 text-white text-xs font-bold px-2 py-1 rounded-full">
-              -{discountPct}%
-            </span>
-          )}
-          <span className="text-6xl opacity-40">
-            {product.category_slug === "sarees" ? "🥻" :
-             product.category_slug === "lehengas" ? "👗" :
-             product.category_slug === "kurtas" ? "👘" :
-             product.category_slug === "accessories" ? "💎" : "👚"}
-          </span>
-          <span className="absolute bottom-3 right-3 text-xs bg-white/80 px-2 py-1 rounded-full text-stone-500">
-            {product.stock_quantity} left
-          </span>
-        </div>
-        <div className="p-4">
-          <p className="text-xs text-rose-500 font-medium uppercase tracking-wide mb-1">
-            {product.category_name}
-          </p>
-          <h3 className="font-semibold text-stone-800 text-sm leading-tight mb-2 line-clamp-2 group-hover:text-rose-700 transition-colors">
-            {product.name}
-          </h3>
-          <div className="flex items-center gap-2">
-            <span className="text-lg font-bold text-stone-900">
-              ₹{price.toLocaleString("en-IN")}
-            </span>
-            {hasDiscount && (
-              <span className="text-sm text-stone-400 line-through">
-                ₹{product.price.toLocaleString("en-IN")}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-    </Link>
-  );
-}
-
-const CATEGORY_EMOJIS: Record<string, string> = {
-  sarees: "🥻",
-  lehengas: "👗",
-  kurtas: "👘",
-  "salwar-suits": "👚",
-  accessories: "💎",
-};
+// Work done in person at the shop. Edit this list to match what you offer.
+const TAILORING = [
+  { name: "New stitching", detail: "Made to your measurements" },
+  { name: "Alterations", detail: "Fitting and length changes" },
+  { name: "Maggam work", detail: "Hand embroidery" },
+  { name: "Saree pico", detail: "Edge finishing for sarees" },
+];
 
 export default function HomePage() {
-  const { data: productsData, isLoading } = useQuery({
+  const { data: productsData, isLoading, isError } = useQuery({
     queryKey: ["products"],
     queryFn: getProducts,
   });
@@ -78,86 +31,91 @@ export default function HomePage() {
 
   return (
     <div>
-      {/* Hero */}
-      <section className="relative bg-gradient-to-br from-rose-900 via-rose-800 to-orange-900 text-white overflow-hidden">
-        <div className="absolute inset-0 opacity-10">
-          <div className="absolute top-10 left-10 text-9xl">🌸</div>
-          <div className="absolute bottom-10 right-10 text-9xl">🌺</div>
-        </div>
-        <div className="relative max-w-6xl mx-auto px-4 py-24 text-center">
-          <p className="text-rose-300 text-sm font-medium uppercase tracking-widest mb-4">
-            Premium Indian Ethnic Wear
-          </p>
-          <h1 className="text-5xl md:text-6xl font-bold mb-6 leading-tight">
-            Tradition meets <span className="text-amber-400">Style</span>
+      {/* Hero: a maroon field finished with a green temple border, like a silk saree */}
+      <section className="bg-arakku text-cotton">
+        <div className="mx-auto max-w-6xl px-4 pb-14 pt-14 sm:pb-20 sm:pt-20">
+          <h1 className="max-w-3xl font-display text-[2.6rem] leading-[1.05] sm:text-6xl md:text-7xl">
+            Sarees, lehengas and kurtas from a tailor&apos;s shop
           </h1>
-          <p className="text-rose-100 text-lg max-w-xl mx-auto mb-10">
-            Handcrafted sarees, elegant lehengas, and timeless kurtas —
-            celebrating the beauty of Indian heritage.
+          <p className="mt-6 max-w-xl text-lg leading-relaxed text-cotton/90">
+            Anjali Boutique has been stitching, altering and finishing clothes for 27 years.
+            The collection is now online, with cash on delivery.
           </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link
-              href="/products"
-              className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-stone-900 font-bold px-8 py-3.5 rounded-full transition-all hover:scale-105"
-            >
-              <ShoppingBag size={18} />
-              Shop Now
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Link href="/products" className="btn bg-turmeric text-ink hover:bg-cotton">
+              Shop the collection
             </Link>
             <Link
               href="/products?category=sarees"
-              className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white font-medium px-8 py-3.5 rounded-full border border-white/20 transition-all"
+              className="btn border-[1.5px] border-cotton/70 text-cotton hover:bg-cotton hover:text-arakku"
             >
-              Explore Sarees
-              <ArrowRight size={16} />
+              See sarees
             </Link>
           </div>
+        </div>
+        <div className="h-px bg-zari" />
+        <div className="pt-2">
+          <TempleBorder color="var(--color-leaf)" size={16} />
+        </div>
+        <div className="bg-leaf pb-2 pt-3">
+          <div className="h-0.5 bg-zari" />
+          <div className="mt-1 h-px bg-zari" />
         </div>
       </section>
 
       {/* Categories */}
-      <section className="max-w-6xl mx-auto px-4 py-14">
-        <h2 className="text-2xl font-bold text-stone-800 mb-8 text-center">
-          Shop by Category
-        </h2>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-          {categories.map((cat) => (
-            <Link
-              key={cat.id}
-              href={`/products?category=${cat.slug}`}
-              className="flex flex-col items-center gap-3 p-5 bg-white rounded-2xl hover:bg-rose-50 border border-stone-100 hover:border-rose-200 transition-all hover:shadow-sm group"
-            >
-              <span className="text-4xl">{CATEGORY_EMOJIS[cat.slug] ?? "🛍️"}</span>
-              <span className="text-sm font-medium text-stone-700 group-hover:text-rose-700">
-                {cat.name}
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Featured Products */}
-      <section className="max-w-6xl mx-auto px-4 pb-16">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h2 className="text-2xl font-bold text-stone-800">Featured Collection</h2>
-            <p className="text-stone-500 text-sm mt-1">Handpicked pieces just for you</p>
+      {categories.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 pt-14">
+          <h2 className="font-display text-3xl">Shop by category</h2>
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {categories.map((cat) => {
+              const colors = categoryColors(cat.slug);
+              return (
+                <Link
+                  key={cat.id}
+                  href={`/products?category=${cat.slug}`}
+                  className="group flex min-h-32 flex-col justify-between overflow-hidden rounded-md"
+                  style={{ backgroundColor: colors.body, color: colors.text }}
+                >
+                  <span className="px-4 pt-4 font-display text-xl leading-tight group-hover:underline">
+                    {cat.name}
+                  </span>
+                  <span>
+                    <TempleBorder color={colors.border} size={10} />
+                    <span className="block h-3" style={{ backgroundColor: colors.border }} />
+                  </span>
+                </Link>
+              );
+            })}
           </div>
-          <Link
-            href="/products"
-            className="flex items-center gap-1 text-sm text-rose-600 hover:text-rose-700 font-medium"
-          >
-            View all <ArrowRight size={15} />
+        </section>
+      )}
+
+      {/* Newest products */}
+      <section className="mx-auto max-w-6xl px-4 pt-14">
+        <div className="flex items-end justify-between gap-4">
+          <h2 className="font-display text-3xl">New in the shop</h2>
+          <Link href="/products" className="shrink-0 font-medium underline hover:text-arakku">
+            View all
           </Link>
         </div>
 
         {isLoading ? (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
+          <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4">
             {[...Array(4)].map((_, i) => (
-              <div key={i} className="bg-white rounded-2xl h-72 animate-pulse border border-stone-100" />
+              <div key={i} className="aspect-[3/4] animate-pulse rounded-md bg-thread/60" />
             ))}
           </div>
+        ) : isError ? (
+          <p className="mt-6 rounded-md border border-thread bg-white p-5 text-muted">
+            The collection could not be loaded. Check your connection and refresh the page.
+          </p>
+        ) : products.length === 0 ? (
+          <p className="mt-6 rounded-md border border-thread bg-white p-5 text-muted">
+            New pieces are being added. Please check back soon.
+          </p>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
+          <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4">
             {products.slice(0, 4).map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
@@ -165,22 +123,43 @@ export default function HomePage() {
         )}
       </section>
 
-      {/* Trust Banner */}
-      <section className="bg-rose-50 border-y border-rose-100 py-10">
-        <div className="max-w-6xl mx-auto px-4 grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
-          {[
-            { icon: "🚚", title: "Free Delivery", sub: "On orders above ₹999" },
-            { icon: "🔄", title: "Easy Returns", sub: "7-day hassle-free returns" },
-            { icon: "🔒", title: "Secure Payments", sub: "Razorpay protected" },
-            { icon: "🌸", title: "Authentic Products", sub: "Direct from weavers" },
-          ].map((item) => (
-            <div key={item.title}>
-              <div className="text-3xl mb-2">{item.icon}</div>
-              <div className="font-semibold text-stone-800 text-sm">{item.title}</div>
-              <div className="text-stone-500 text-xs mt-1">{item.sub}</div>
-            </div>
-          ))}
+      {/* Tailoring at the shop */}
+      <section className="mx-auto max-w-6xl px-4 pt-16">
+        <div className="grid gap-8 border-t-2 border-ink pt-8 md:grid-cols-3">
+          <div>
+            <h2 className="font-display text-3xl">Tailoring at the shop</h2>
+            <p className="mt-3 leading-relaxed text-muted">
+              The shop has done this work by hand for 27 years. For now, tailoring orders are
+              taken in person.
+            </p>
+          </div>
+          <ul className="grid gap-x-8 sm:grid-cols-2 md:col-span-2">
+            {TAILORING.map((service) => (
+              <li key={service.name} className="border-b border-thread py-4">
+                <p className="text-lg font-semibold">{service.name}</p>
+                <p className="text-muted">{service.detail}</p>
+              </li>
+            ))}
+          </ul>
         </div>
+      </section>
+
+      {/* How ordering works */}
+      <section className="mx-auto max-w-6xl px-4 pt-16">
+        <dl className="grid gap-6 rounded-md bg-thread/40 p-6 sm:grid-cols-3 sm:p-8">
+          <div>
+            <dt className="font-semibold">Cash on delivery</dt>
+            <dd className="mt-1 text-muted">Pay when your order reaches you.</dd>
+          </div>
+          <div>
+            <dt className="font-semibold">Free delivery</dt>
+            <dd className="mt-1 text-muted">No delivery charge is added at checkout.</dd>
+          </div>
+          <div>
+            <dt className="font-semibold">A tailor&apos;s eye</dt>
+            <dd className="mt-1 text-muted">Chosen by a shop that has fitted clothes for 27 years.</dd>
+          </div>
+        </dl>
       </section>
     </div>
   );
