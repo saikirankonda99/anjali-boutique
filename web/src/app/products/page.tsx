@@ -50,7 +50,7 @@ function ProductsContent() {
       {/* Category filter: scrolls sideways on phones */}
       <nav aria-label="Categories" className="-mx-4 mt-6 overflow-x-auto px-4">
         <ul className="flex gap-2 pb-2">
-          <li>
+          <li className="flex">
             <Link href="/products" aria-current={!selectedCategory ? "page" : undefined} className={chip(!selectedCategory)}>
               All
             </Link>

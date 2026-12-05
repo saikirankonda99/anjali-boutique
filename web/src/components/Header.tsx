@@ -13,6 +13,7 @@ const NAV_LINKS = [
   { href: "/products?category=sarees", label: "Sarees" },
   { href: "/products?category=lehengas", label: "Lehengas" },
   { href: "/products?category=kurtas", label: "Kurtas" },
+  { href: "/book", label: "Book tailoring" },
 ];
 
 export default function Header() {
@@ -53,6 +54,11 @@ export default function Header() {
   };
 
   const signedIn = mounted && !!user;
+  // The shop's own account also gets a link to the bookings list.
+  const navLinks =
+    signedIn && user?.role === "admin"
+      ? [...NAV_LINKS, { href: "/admin/bookings", label: "Bookings" }]
+      : NAV_LINKS;
   const firstName = user?.name?.split(" ")[0] ?? "";
 
   return (
@@ -62,8 +68,8 @@ export default function Header() {
           Anjali Boutique
         </Link>
 
-        <nav aria-label="Main" className="hidden items-center gap-7 text-[0.95rem] font-medium md:flex">
-          {NAV_LINKS.map((link) => (
+        <nav aria-label="Main" className="hidden items-center gap-6 text-[0.95rem] font-medium md:flex">
+          {navLinks.map((link) => (
             <Link key={link.href} href={link.href} className="hover:text-arakku hover:underline">
               {link.label}
             </Link>
@@ -113,7 +119,7 @@ export default function Header() {
       {menuOpen && (
         <nav id="phone-menu" aria-label="Main" className="border-t border-thread bg-cotton md:hidden">
           <ul className="mx-auto max-w-6xl px-4 py-2">
-            {NAV_LINKS.map((link) => (
+            {navLinks.map((link) => (
               <li key={link.href} className="border-b border-thread">
                 <Link href={link.href} onClick={() => setMenuOpen(false)} className="block py-3.5 text-lg font-medium">
                   {link.label}

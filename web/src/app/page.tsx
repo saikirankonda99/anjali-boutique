@@ -6,14 +6,8 @@ import Link from "next/link";
 import ProductCard from "@/components/ProductCard";
 import TempleBorder from "@/components/TempleBorder";
 import { categoryColors } from "@/lib/format";
+import { TAILORING_SERVICES } from "@/lib/tailoring";
 
-// Work done in person at the shop. Edit this list to match what you offer.
-const TAILORING = [
-  { name: "New stitching", detail: "Made to your measurements" },
-  { name: "Alterations", detail: "Fitting and length changes" },
-  { name: "Maggam work", detail: "Hand embroidery" },
-  { name: "Saree pico", detail: "Edge finishing for sarees" },
-];
 
 export default function HomePage() {
   const { data: productsData, isLoading, isError } = useQuery({
@@ -129,13 +123,16 @@ export default function HomePage() {
           <div>
             <h2 className="font-display text-3xl">Tailoring at the shop</h2>
             <p className="mt-3 leading-relaxed text-muted">
-              The shop has done this work by hand for 27 years. For now, tailoring orders are
-              taken in person.
+              The shop has done this work by hand for 27 years. Send your measurements and
+              details ahead, then bring your fabric to the shop.
             </p>
+            <Link href="/book" className="btn btn-primary mt-5">
+              Book tailoring
+            </Link>
           </div>
           <ul className="grid gap-x-8 sm:grid-cols-2 md:col-span-2">
-            {TAILORING.map((service) => (
-              <li key={service.name} className="border-b border-thread py-4">
+            {TAILORING_SERVICES.map((service) => (
+              <li key={service.id} className="border-b border-thread py-4">
                 <p className="text-lg font-semibold">{service.name}</p>
                 <p className="text-muted">{service.detail}</p>
               </li>
