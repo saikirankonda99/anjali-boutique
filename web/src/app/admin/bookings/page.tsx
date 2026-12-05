@@ -7,20 +7,8 @@ import { MessageCircle, Phone } from "lucide-react";
 import { apiErrorMessage, getAdminBookings, updateBooking, type Booking } from "@/lib/api";
 import { useAuthStore } from "@/lib/store";
 import { BOOKING_STATUSES, findService, statusLabel } from "@/lib/tailoring";
-
-function formatDate(value: string | null): string {
-  if (!value) return "";
-  // A plain date (needed by) has no time zone, so read it as a local day.
-  const date = value.length === 10 ? new Date(`${value}T00:00:00`) : new Date(value);
-  return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-}
-
-// WhatsApp needs the country code. Ten-digit numbers are treated as Indian.
-function whatsappLink(phone: string, message: string): string {
-  const digits = phone.replace(/\D/g, "");
-  const full = digits.length === 10 ? `91${digits}` : digits;
-  return `https://wa.me/${full}?text=${encodeURIComponent(message)}`;
-}
+import { formatShortDate, whatsappLink } from "@/lib/format";
+import ShopDeskTabs from "@/components/ShopDeskTabs";
 
 // The message WhatsApp opens with. The shop can edit it before sending.
 function whatsappMessage(booking: Booking, serviceName: string): string {
@@ -70,7 +58,7 @@ function BookingCard({ booking }: { booking: Booking }) {
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div>
           <p className="text-sm text-muted">
-            {booking.booking_number}, booked {formatDate(booking.created_at)}
+            {booking.booking_number}, booked {formatShortDate(booking.created_at)}
           </p>
           <h2 className="mt-0.5 text-xl font-semibold">{booking.customer_name}</h2>
         </div>
@@ -85,7 +73,7 @@ function BookingCard({ booking }: { booking: Booking }) {
       </p>
       {booking.needed_by && (
         <p className="mt-1">
-          Needed by <span className="font-semibold">{formatDate(booking.needed_by)}</span>
+          Needed by <span className="font-semibold">{formatShortDate(booking.needed_by)}</span>
         </p>
       )}
 
@@ -240,6 +228,7 @@ export default function AdminBookingsPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10">
+      <ShopDeskTabs current="bookings" />
       <h1 className="font-display text-4xl">Tailoring bookings</h1>
       <p className="mt-2 text-muted">New bookings from the website appear here. The list refreshes every minute.</p>
 

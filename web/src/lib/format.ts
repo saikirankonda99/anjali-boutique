@@ -32,3 +32,18 @@ const DEFAULT_COLORS: CategoryColors = {
 export function categoryColors(slug: string | null | undefined): CategoryColors {
   return (slug && CATEGORY_COLORS[slug]) || DEFAULT_COLORS;
 }
+
+// "5 Dec 2026". A plain date (YYYY-MM-DD) has no time zone, so read it as a local day.
+export function formatShortDate(value: string | null | undefined): string {
+  if (!value) return "";
+  const date = value.length === 10 ? new Date(`${value}T00:00:00`) : new Date(value);
+  return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
+// A link that opens WhatsApp with a message ready to send. WhatsApp needs the
+// country code, so ten-digit numbers are treated as Indian.
+export function whatsappLink(phone: string, message: string): string {
+  const digits = phone.replace(/\D/g, "");
+  const full = digits.length === 10 ? `91${digits}` : digits;
+  return `https://wa.me/${full}?text=${encodeURIComponent(message)}`;
+}

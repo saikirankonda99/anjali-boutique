@@ -188,3 +188,19 @@ class BookingUpdate(BaseModel):
         if value is not None and value not in BOOKING_STATUSES:
             raise ValueError("Unknown status")
         return value
+
+
+# ===== SHOP ORDER MANAGEMENT SCHEMAS =====
+
+ORDER_STATUSES = ["pending", "confirmed", "shipped", "delivered", "cancelled"]
+
+
+class OrderStatusUpdate(BaseModel):
+    status: str
+
+    @field_validator("status")
+    @classmethod
+    def _known_status(cls, value: str) -> str:
+        if value not in ORDER_STATUSES:
+            raise ValueError("Unknown status")
+        return value
