@@ -1,9 +1,9 @@
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import List, Optional
+from typing import Dict, List, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 
 # ===== USER SCHEMAS =====
@@ -96,3 +96,93 @@ class ProductUpdate(BaseModel):
 class StockAdjustment(BaseModel):
     quantity_change: int = Field(description="Positive to add stock, negative to subtract")
     notes: Optional[str] = None
+
+# ===== TAILORING BOOKING SCHEMAS =====
+
+# Measurements (in inches) each service accepts. Keep in step with
+# web/src/lib/tailoring.ts, which draws the form.
+BOOKING_MEASUREMENTS = {
+    "blouse_stitching": [
+        "bust", "waist", "shoulder", "sleeve_length",
+        "blouse_length", "armhole", "front_neck", "back_neck",
+    ],
+    "dress_stitching": [
+        "bust", "waist", "hip", "shoulder",
+        "sleeve_length", "top_length", "bottom_length",
+    ],
+    "alterations": [],
+    "maggam_work": [],
+    "saree_pico": [],
+}
+
+BOOKING_STATUSES = ["new", "confirmed", "in_progress", "ready", "collected", "cancelled"]
+
+
+class BookingCreate(BaseModel):
+    customer_name: str = Field(min_length=2, max_length=100)
+    phone: str = Field(min_length=7, max_length=20, pattern=r"^\+?[0-9 ()-]+$")
+    service: str
+    quantity: int = Field(ge=1, le=50, default=1)
+    measurements: Dict[str, float] = Field(default_factory=dict)
+    measure_at_shop: bool = False
+    notes: Optional[str] = Field(default=None, max_length=1000)
+    needed_by: Optional[date] = None
+
+    @field_validator("customer_name")
+    @classmethod
+    def _clean_name(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if len(value) < 2:
+            raise ValueError("Enter your name")
+        return value
+
+    @field_validator("phone")
+    @classmethod
+    def _clean_phone(cls, value: str) -> str:
+        digits = "".join(ch for ch in value if ch.isdigit())
+        if not 7 <= len(digits) <= 15:
+            raise ValueError("Enter a valid phone number")
+        return ("+" if value.strip().startswith("+") else "") + digits
+
+    @field_validator("service")
+    @classmethod
+    def _known_service(cls, value: str) -> str:
+        if value not in BOOKING_MEASUREMENTS:
+            raise ValueError("Choose one of the listed services")
+        return value
+
+    @field_validator("notes")
+    @classmethod
+    def _clean_notes(cls, value: Optional[str]) -> Optional[str]:
+        value = (value or "").strip()
+        return value or None
+
+    @field_validator("needed_by")
+    @classmethod
+    def _not_in_past(cls, value: Optional[date]) -> Optional[date]:
+        # One day of slack, because customers and the server sit in different time zones.
+        if value is not None and value < date.today() - timedelta(days=1):
+            raise ValueError("Choose a date that has not passed")
+        return value
+
+    @model_validator(mode="after")
+    def _check_measurements(self):
+        allowed = BOOKING_MEASUREMENTS[self.service]
+        for key, inches in self.measurements.items():
+            if key not in allowed:
+                raise ValueError(f"'{key}' is not a measurement for this service")
+            if not 1 <= inches <= 100:
+                raise ValueError("Measurements must be between 1 and 100 inches")
+        return self
+
+
+class BookingUpdate(BaseModel):
+    status: Optional[str] = None
+    shop_notes: Optional[str] = Field(default=None, max_length=1000)
+
+    @field_validator("status")
+    @classmethod
+    def _known_status(cls, value: Optional[str]) -> Optional[str]:
+        if value is not None and value not in BOOKING_STATUSES:
+            raise ValueError("Unknown status")
+        return value

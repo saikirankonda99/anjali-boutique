@@ -23,6 +23,7 @@ export default function Footer() {
             <li><Link href="/products?category=sarees" className="hover:underline">Sarees</Link></li>
             <li><Link href="/products?category=lehengas" className="hover:underline">Lehengas</Link></li>
             <li><Link href="/products?category=kurtas" className="hover:underline">Kurtas</Link></li>
+            <li><Link href="/book" className="hover:underline">Book tailoring</Link></li>
           </ul>
         </nav>
         <nav aria-label="Your account">

@@ -127,4 +127,60 @@ export const getOrder = (id: string) =>
 
 export const getOrders = () =>
   api.get<{ count: number; orders: Order[] }>("/orders").then((r) => r.data);
+
+// Tailoring bookings
+export interface BookingRequest {
+  customer_name: string;
+  phone: string;
+  service: string;
+  quantity: number;
+  measurements: Record<string, number>;
+  measure_at_shop: boolean;
+  notes?: string;
+  needed_by?: string;
+}
+
+export interface Booking {
+  id: string;
+  booking_number: string;
+  customer_name: string;
+  phone: string;
+  service: string;
+  quantity: number;
+  measurements: Record<string, number>;
+  measure_at_shop: boolean;
+  notes: string | null;
+  needed_by: string | null;
+  status: string;
+  shop_notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export const createBooking = (data: BookingRequest) =>
+  api
+    .post<{ message: string; booking: { id: string; booking_number: string; service: string } }>("/bookings", data)
+    .then((r) => r.data);
+
+export const getAdminBookings = (status?: string) =>
+  api
+    .get<{ count: number; counts: Record<string, number>; bookings: Booking[] }>("/admin/bookings", {
+      params: status ? { status } : undefined,
+    })
+    .then((r) => r.data);
+
+export const updateBooking = (id: string, changes: { status?: string; shop_notes?: string }) =>
+  api.patch<{ booking: Booking }>(`/admin/bookings/${id}`, changes).then((r) => r.data);
+
+// Turns a FastAPI error into one sentence a customer can read.
+export function apiErrorMessage(err: unknown, fallback: string): string {
+  const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail) && detail.length > 0) {
+    const first = detail[0] as { msg?: string };
+    if (typeof first?.msg === "string") return first.msg.replace(/^Value error, /, "");
+  }
+  return fallback;
+}
+
 export default api;
