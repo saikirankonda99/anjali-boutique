@@ -16,11 +16,26 @@ function formatDate(value: string | null): string {
 }
 
 // WhatsApp needs the country code. Ten-digit numbers are treated as Indian.
-function whatsappLink(phone: string, bookingNumber: string): string {
+function whatsappLink(phone: string, message: string): string {
   const digits = phone.replace(/\D/g, "");
   const full = digits.length === 10 ? `91${digits}` : digits;
-  const text = encodeURIComponent(`Anjali Boutique: about your booking ${bookingNumber}`);
-  return `https://wa.me/${full}?text=${text}`;
+  return `https://wa.me/${full}?text=${encodeURIComponent(message)}`;
+}
+
+// The message WhatsApp opens with. The shop can edit it before sending.
+function whatsappMessage(booking: Booking, serviceName: string): string {
+  const intro = `Hello ${booking.customer_name}, this is Anjali Boutique.`;
+  const about = `${serviceName.toLowerCase()} booking ${booking.booking_number}`;
+  switch (booking.status) {
+    case "ready":
+      return `${intro} Your ${about} is ready. You can collect it from the shop.`;
+    case "confirmed":
+      return `${intro} Your ${about} is confirmed.`;
+    case "in_progress":
+      return `${intro} Work has started on your ${about}.`;
+    default:
+      return `${intro} This is about your ${about}.`;
+  }
 }
 
 const STATUS_STYLES: Record<string, string> = {
@@ -79,12 +94,13 @@ function BookingCard({ booking }: { booking: Booking }) {
           <Phone size={18} /> Call {booking.phone}
         </a>
         <a
-          href={whatsappLink(booking.phone, booking.booking_number)}
+          href={whatsappLink(booking.phone, whatsappMessage(booking, service?.name ?? "tailoring"))}
           target="_blank"
           rel="noopener noreferrer"
-          className="btn btn-outline"
+          className={booking.status === "ready" ? "btn bg-leaf text-cotton hover:bg-leaf-deep" : "btn btn-outline"}
         >
-          <MessageCircle size={18} /> WhatsApp
+          <MessageCircle size={18} />
+          {booking.status === "ready" ? "Tell customer it is ready" : "WhatsApp"}
         </a>
       </div>
 
@@ -178,16 +194,25 @@ export default function AdminBookingsPage() {
   const { user } = useAuthStore();
   const [mounted, setMounted] = useState(false);
   const [filter, setFilter] = useState("");
+  const [searchText, setSearchText] = useState("");
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  // Search a moment after typing stops, not on every key press.
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(searchText.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [searchText]);
+
   const isAdmin = mounted && user?.role === "admin";
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["admin-bookings", filter],
-    queryFn: () => getAdminBookings(filter || undefined),
+    queryKey: ["admin-bookings", filter, search],
+    queryFn: () => getAdminBookings(filter || undefined, search || undefined),
+    placeholderData: (previous) => previous,
     enabled: isAdmin,
     refetchInterval: 60000,
   });
@@ -218,7 +243,19 @@ export default function AdminBookingsPage() {
       <h1 className="font-display text-4xl">Tailoring bookings</h1>
       <p className="mt-2 text-muted">New bookings from the website appear here. The list refreshes every minute.</p>
 
-      <div className="-mx-4 mt-6 overflow-x-auto px-4">
+      <div className="mt-6">
+        <label htmlFor="booking-search" className="field-label">Find a booking</label>
+        <input
+          id="booking-search"
+          type="search"
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          placeholder="Name, phone number or booking number"
+          className="field"
+        />
+      </div>
+
+      <div className="-mx-4 mt-4 overflow-x-auto px-4">
         <div className="flex gap-2 pb-2" role="group" aria-label="Filter by status">
           <button type="button" aria-pressed={filter === ""} onClick={() => setFilter("")} className={chip(filter === "")}>
             All ({total})
@@ -250,7 +287,11 @@ export default function AdminBookingsPage() {
           </p>
         ) : bookings.length === 0 ? (
           <p className="rounded-md border border-thread bg-white p-8 text-center text-muted">
-            {filter ? `No bookings are marked "${statusLabel(filter)}".` : "No bookings yet. They will appear here as customers send them."}
+            {search
+              ? `Nothing matches "${search}".`
+              : filter
+                ? `No bookings are marked "${statusLabel(filter)}".`
+                : "No bookings yet. They will appear here as customers send them."}
           </p>
         ) : (
           <ul className="space-y-4">

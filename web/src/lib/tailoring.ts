@@ -101,3 +101,31 @@ export const BOOKING_STATUSES = [
 export function statusLabel(id: string): string {
   return BOOKING_STATUSES.find((status) => status.id === id)?.label ?? id;
 }
+
+// What each status means, in the customer's words. Shown on the status page.
+export const STATUS_FOR_CUSTOMERS: Record<string, { title: string; detail: string }> = {
+  new: {
+    title: "Booking received",
+    detail: "The shop has your details. Bring your fabric or garment to the shop and give your booking number.",
+  },
+  confirmed: {
+    title: "Confirmed",
+    detail: "The shop has confirmed your booking.",
+  },
+  in_progress: {
+    title: "Being worked on",
+    detail: "Your order is with the tailors now.",
+  },
+  ready: {
+    title: "Ready for pickup",
+    detail: "Your order is ready. You can collect it from the shop.",
+  },
+  collected: {
+    title: "Collected",
+    detail: "This order has been collected.",
+  },
+  cancelled: {
+    title: "Cancelled",
+    detail: "This booking was cancelled. Contact the shop if that is not right.",
+  },
+};

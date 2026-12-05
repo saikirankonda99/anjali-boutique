@@ -127,6 +127,8 @@ class BookingCreate(BaseModel):
     measure_at_shop: bool = False
     notes: Optional[str] = Field(default=None, max_length=1000)
     needed_by: Optional[date] = None
+    # Hidden field on the form. People never see it; spam bots fill it in.
+    website: Optional[str] = Field(default=None, max_length=200)
 
     @field_validator("customer_name")
     @classmethod
