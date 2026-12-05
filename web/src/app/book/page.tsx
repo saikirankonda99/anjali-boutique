@@ -25,6 +25,8 @@ export default function BookTailoringPage() {
   const [neededBy, setNeededBy] = useState("");
   const [error, setError] = useState("");
   const [confirmed, setConfirmed] = useState<{ number: string; service: string } | null>(null);
+  // Hidden from people; spam bots fill it in and the server drops the booking.
+  const [website, setWebsite] = useState("");
 
   const service = findService(serviceId);
 
@@ -75,6 +77,7 @@ export default function BookTailoringPage() {
       measure_at_shop: shopMeasures,
       notes: notes.trim() || undefined,
       needed_by: neededBy || undefined,
+      website: website || undefined,
     });
   };
 
@@ -110,6 +113,13 @@ export default function BookTailoringPage() {
             <li>Bring your fabric or garment to the shop and give the number.</li>
             <li>Your details are already with the shop, so there is nothing to explain again.</li>
           </ol>
+          <p className="mt-4 border-t border-thread pt-4 text-muted">
+            You can{" "}
+            <Link href={`/book/status?number=${confirmed.number}`} className="font-medium text-ink underline">
+              check the status of this booking
+            </Link>{" "}
+            at any time with the number and your phone.
+          </p>
         </div>
 
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
@@ -132,7 +142,26 @@ export default function BookTailoringPage() {
         need an account.
       </p>
 
+      <p className="mt-3 text-muted">
+        Already booked?{" "}
+        <Link href="/book/status" className="font-medium text-ink underline">
+          Check your booking status
+        </Link>
+      </p>
+
       <form onSubmit={handleSubmit} className="mt-8 space-y-6">
+        <div className="absolute -left-[9999px]" aria-hidden="true">
+          <label htmlFor="extra-field-2">Leave this empty</label>
+          <input
+            id="extra-field-2"
+            name="extra-field-2"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            value={website}
+            onChange={(e) => setWebsite(e.target.value)}
+          />
+        </div>
         <fieldset>
           <legend className="text-lg font-semibold">1. Choose a service</legend>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">

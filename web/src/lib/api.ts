@@ -138,6 +138,7 @@ export interface BookingRequest {
   measure_at_shop: boolean;
   notes?: string;
   needed_by?: string;
+  website?: string;
 }
 
 export interface Booking {
@@ -162,12 +163,29 @@ export const createBooking = (data: BookingRequest) =>
     .post<{ message: string; booking: { id: string; booking_number: string; service: string } }>("/bookings", data)
     .then((r) => r.data);
 
-export const getAdminBookings = (status?: string) =>
+export const getAdminBookings = (status?: string, search?: string) =>
   api
     .get<{ count: number; counts: Record<string, number>; bookings: Booking[] }>("/admin/bookings", {
-      params: status ? { status } : undefined,
+      params: { ...(status ? { status } : {}), ...(search ? { q: search } : {}) },
     })
     .then((r) => r.data);
+
+export interface BookingStatus {
+  booking_number: string;
+  service: string;
+  quantity: number;
+  status: string;
+  needed_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export const getBookingStatus = (bookingNumber: string, phone: string) =>
+  api
+    .get<{ booking: BookingStatus }>("/bookings/status", {
+      params: { booking_number: bookingNumber, phone },
+    })
+    .then((r) => r.data.booking);
 
 export const updateBooking = (id: string, changes: { status?: string; shop_notes?: string }) =>
   api.patch<{ booking: Booking }>(`/admin/bookings/${id}`, changes).then((r) => r.data);

@@ -5,13 +5,14 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import require_admin
 from app.database import get_db
+from app.rate_limit import limit_requests
 from app.schemas import BOOKING_STATUSES, BookingCreate, BookingUpdate
 
 router = APIRouter(tags=["bookings"])
@@ -28,9 +29,31 @@ def _generate_booking_number() -> str:
     return f"BK-{datetime.now().year}-{secrets.token_hex(3).upper()}"
 
 
+def _phone_digits(phone: str) -> str:
+    """Last ten digits, so +91 98765 43210 and 9876543210 count as the same number."""
+    return "".join(ch for ch in phone if ch.isdigit())[-10:]
+
+
 @router.post("/bookings", status_code=status.HTTP_201_CREATED)
-def create_booking(payload: BookingCreate, db: Session = Depends(get_db)):
+def create_booking(payload: BookingCreate, request: Request, db: Session = Depends(get_db)):
     """Take a tailoring booking from the website. No account is needed."""
+    # Generous enough for several customers sharing the shop's Wi-Fi.
+    limit_requests(request, "create-booking", max_requests=20, per_seconds=600)
+
+    if payload.website:
+        # A bot filled in the hidden field. Answer as if it worked, save nothing.
+        logger.info("Dropped a booking that filled in the hidden field")
+        return {
+            "message": "Booking received",
+            "booking": {
+                "id": None,
+                "booking_number": _generate_booking_number(),
+                "service": payload.service,
+                "status": "new",
+                "created_at": datetime.now().isoformat(),
+            },
+        }
+
     # The booking number is random; on the rare clash, try a new one.
     for _ in range(5):
         booking_number = _generate_booking_number()
@@ -70,9 +93,44 @@ def create_booking(payload: BookingCreate, db: Session = Depends(get_db)):
     )
 
 
+@router.get("/bookings/status")
+def booking_status(
+    request: Request,
+    booking_number: str = Query(min_length=6, max_length=20),
+    phone: str = Query(min_length=7, max_length=20),
+    db: Session = Depends(get_db),
+):
+    """Let a customer check their own booking with its number and their phone."""
+    limit_requests(request, "booking-status", max_requests=30, per_seconds=600)
+
+    row = db.execute(
+        text(
+            """
+            SELECT booking_number, phone, service, quantity, status, needed_by, created_at, updated_at
+            FROM service_bookings
+            WHERE upper(booking_number) = :booking_number
+            """
+        ),
+        {"booking_number": booking_number.strip().upper()},
+    ).mappings().first()
+
+    # The same answer for a wrong number and a wrong phone, so neither can be guessed.
+    digits = _phone_digits(phone)
+    if row is None or len(digits) < 7 or _phone_digits(row["phone"]) != digits:
+        raise HTTPException(
+            status_code=404,
+            detail="No booking matches that number and phone. Check both and try again.",
+        )
+
+    booking = dict(row)
+    booking.pop("phone")
+    return {"booking": booking}
+
+
 @router.get("/admin/bookings")
 def list_bookings(
     status_filter: Optional[str] = Query(default=None, alias="status"),
+    search: Optional[str] = Query(default=None, alias="q", max_length=100),
     db: Session = Depends(get_db),
     _: dict = Depends(require_admin),
 ):
@@ -80,17 +138,31 @@ def list_bookings(
     if status_filter is not None and status_filter not in BOOKING_STATUSES:
         raise HTTPException(status_code=400, detail="Unknown status")
 
+    # Search matches a name, a booking number, or part of a phone number.
+    term = (search or "").strip()
+    escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    pattern = f"%{escaped}%" if term else None
+    digits = "".join(ch for ch in term if ch.isdigit())
+    digits_pattern = f"%{digits}%" if len(digits) >= 3 else None
+
     rows = db.execute(
         text(
             f"""
             SELECT {BOOKING_COLUMNS}
             FROM service_bookings
             WHERE (CAST(:status AS text) IS NULL OR status = :status)
+              AND (
+                    CAST(:search AS text) IS NULL
+                 OR customer_name ILIKE :search
+                 OR booking_number ILIKE :search
+                 OR (CAST(:digits AS text) IS NOT NULL
+                     AND regexp_replace(phone, '[^0-9]', '', 'g') LIKE :digits)
+              )
             ORDER BY created_at DESC
             LIMIT 500
             """
         ),
-        {"status": status_filter},
+        {"status": status_filter, "search": pattern, "digits": digits_pattern},
     ).mappings()
     bookings = [dict(row) for row in rows]
 
