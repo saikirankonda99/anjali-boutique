@@ -8,6 +8,7 @@ from app.routers import auth as auth_router
 from app.routers import cart as cart_router
 from app.routers import orders as orders_router
 from app.routers import admin as admin_router
+from app.routers import admin_orders as admin_orders_router
 from app.routers import bookings as bookings_router
 
 app = FastAPI(title="Anjali Boutique API", version="0.2.0")
@@ -25,6 +26,7 @@ app.include_router(auth_router.router)
 app.include_router(cart_router.router)
 app.include_router(orders_router.router)
 app.include_router(admin_router.router)
+app.include_router(admin_orders_router.router)
 app.include_router(bookings_router.router)
 
 @app.get("/")

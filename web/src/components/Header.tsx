@@ -54,10 +54,10 @@ export default function Header() {
   };
 
   const signedIn = mounted && !!user;
-  // The shop's own account also gets a link to the bookings list.
+  // The shop's own account also gets a link to its bookings and orders.
   const navLinks =
     signedIn && user?.role === "admin"
-      ? [...NAV_LINKS, { href: "/admin/bookings", label: "Bookings" }]
+      ? [...NAV_LINKS, { href: "/admin/bookings", label: "Shop desk" }]
       : NAV_LINKS;
   const firstName = user?.name?.split(" ")[0] ?? "";
 

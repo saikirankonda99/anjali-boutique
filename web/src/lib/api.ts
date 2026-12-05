@@ -190,6 +190,39 @@ export const getBookingStatus = (bookingNumber: string, phone: string) =>
 export const updateBooking = (id: string, changes: { status?: string; shop_notes?: string }) =>
   api.patch<{ booking: Booking }>(`/admin/bookings/${id}`, changes).then((r) => r.data);
 
+// Product orders, as the shop sees them
+export interface ShopOrderItem {
+  id: string;
+  name: string | null;
+  sku: string | null;
+  quantity: number;
+  price_at_purchase: number;
+  size: string | null;
+  color: string | null;
+}
+
+export interface ShopOrder {
+  id: string;
+  order_number: string;
+  total_amount: number;
+  status: string;
+  created_at: string;
+  customer_name: string | null;
+  customer_email: string | null;
+  shipping_address: Partial<ShippingAddress> | null;
+  items: ShopOrderItem[];
+}
+
+export const getAdminOrders = (status?: string, search?: string) =>
+  api
+    .get<{ count: number; counts: Record<string, number>; orders: ShopOrder[] }>("/admin/orders", {
+      params: { ...(status ? { status } : {}), ...(search ? { q: search } : {}) },
+    })
+    .then((r) => r.data);
+
+export const updateOrderStatus = (id: string, status: string) =>
+  api.patch<{ order: ShopOrder }>(`/admin/orders/${id}`, { status }).then((r) => r.data);
+
 // Turns a FastAPI error into one sentence a customer can read.
 export function apiErrorMessage(err: unknown, fallback: string): string {
   const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
