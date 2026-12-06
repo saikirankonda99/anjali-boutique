@@ -47,3 +47,8 @@ export function whatsappLink(phone: string, message: string): string {
   const full = digits.length === 10 ? `91${digits}` : digits;
   return `https://wa.me/${full}?text=${encodeURIComponent(message)}`;
 }
+
+// Motifs are drawn in gold on dark silk, and in the border colour on light silk.
+export function motifColor(colors: CategoryColors): string {
+  return colors.text === "#fffdf9" ? "#ecc96a" : colors.border;
+}

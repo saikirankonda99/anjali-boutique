@@ -5,7 +5,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 
 const description =
-  "Sarees, lehengas and kurtas from Anjali Boutique, a family tailoring shop of 27 years. Cash on delivery.";
+  "Sarees, lehengas, kurtas and tailoring from Anjali Boutique. Book stitching online. Cash on delivery.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://anjali-boutique.vercel.app"),
