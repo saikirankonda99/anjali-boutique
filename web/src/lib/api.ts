@@ -223,6 +223,39 @@ export const getAdminOrders = (status?: string, search?: string) =>
 export const updateOrderStatus = (id: string, status: string) =>
   api.patch<{ order: ShopOrder }>(`/admin/orders/${id}`, { status }).then((r) => r.data);
 
+// Products, as the shop manages them
+export interface ShopProduct extends Product {
+  is_active: boolean;
+  category_id: number | null;
+}
+
+export interface ProductDetails {
+  name: string;
+  description: string | null;
+  price: number;
+  discount_price: number | null;
+  category_id: number | null;
+  sizes: string[];
+  colors: string[];
+}
+
+export const getAdminProducts = () =>
+  api.get<{ count: number; products: ShopProduct[] }>("/admin/products").then((r) => r.data);
+
+export const createProduct = (data: ProductDetails & { sku?: string; stock_quantity: number }) =>
+  api.post("/admin/products", data).then((r) => r.data);
+
+export const updateProduct = (id: string, changes: Partial<ProductDetails> & { is_active?: boolean }) =>
+  api.put(`/admin/products/${id}`, changes).then((r) => r.data);
+
+export const adjustStock = (id: string, quantityChange: number, notes?: string) =>
+  api
+    .post<{ new_quantity: number }>(`/admin/products/${id}/adjust-stock`, {
+      quantity_change: quantityChange,
+      notes: notes || undefined,
+    })
+    .then((r) => r.data);
+
 // Turns a FastAPI error into one sentence a customer can read.
 export function apiErrorMessage(err: unknown, fallback: string): string {
   const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;

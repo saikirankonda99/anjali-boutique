@@ -1,9 +1,11 @@
 import logging
+import secrets
 from datetime import date, datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import require_admin
@@ -239,6 +241,43 @@ def inventory_movement(
 # PRODUCT MANAGEMENT
 # =====================================================
 
+PRODUCT_COLUMNS = """
+    p.id, p.name, p.description, p.price, p.discount_price, p.stock_quantity,
+    p.images, p.sizes, p.colors, p.sku, p.is_active, p.category_id, p.created_at,
+    c.name AS category_name, c.slug AS category_slug
+"""
+
+
+def _product_error(error: IntegrityError) -> HTTPException:
+    """Turn a database rule failure into a message the shop can act on."""
+    message = str(error.orig)
+    if "products_sku_key" in message:
+        return HTTPException(status_code=400, detail="That product code is already used by another product.")
+    if "products_category_id_fkey" in message:
+        return HTTPException(status_code=400, detail="Choose a category from the list.")
+    return HTTPException(status_code=400, detail="The product could not be saved. Check the details and try again.")
+
+
+@router.get("/products")
+def list_products(
+    db: Session = Depends(get_db),
+    _: dict = Depends(require_admin),
+):
+    """Every product for the shop, including the ones hidden from customers."""
+    rows = db.execute(
+        text(
+            f"""
+            SELECT {PRODUCT_COLUMNS}
+            FROM products p
+            LEFT JOIN categories c ON p.category_id = c.id
+            ORDER BY p.is_active DESC, p.created_at DESC
+            """
+        )
+    ).mappings()
+    products = [dict(row) for row in rows]
+    return {"count": len(products), "products": products}
+
+
 @router.post("/products", status_code=status.HTTP_201_CREATED)
 def create_product(
     payload: ProductCreate,
@@ -246,44 +285,51 @@ def create_product(
     admin: dict = Depends(require_admin),
 ):
     """Create a new product."""
-    result = db.execute(
-        text(
-            """
-            INSERT INTO products
-                (name, description, price, discount_price, category_id, sku,
-                 stock_quantity, sizes, colors, images, is_active)
-            VALUES
-                (:name, :desc, :price, :dprice, :cat, :sku,
-                 :stock, :sizes, :colors, :images, true)
-            RETURNING id, name, price, stock_quantity, sku
-            """
-        ),
-        {
-            "name": payload.name, "desc": payload.description,
-            "price": payload.price, "dprice": payload.discount_price,
-            "cat": payload.category_id, "sku": payload.sku,
-            "stock": payload.stock_quantity, "sizes": payload.sizes,
-            "colors": payload.colors, "images": payload.images,
-        },
-    )
-    new_product = result.mappings().first()
-
-    if payload.stock_quantity > 0:
-        db.execute(
+    # A product code is made up when the shop leaves it empty.
+    sku = payload.sku or f"AB-{secrets.token_hex(3).upper()}"
+    try:
+        result = db.execute(
             text(
                 """
-                INSERT INTO inventory_logs
-                    (product_id, change_type, quantity_change, new_quantity, notes, created_by)
-                VALUES (:pid, 'restock', :delta, :new_qty, 'Initial stock on product creation', :uid)
+                INSERT INTO products
+                    (name, description, price, discount_price, category_id, sku,
+                     stock_quantity, sizes, colors, images, is_active)
+                VALUES
+                    (:name, :desc, :price, :dprice, :cat, :sku,
+                     :stock, :sizes, :colors, :images, true)
+                RETURNING id, name, price, stock_quantity, sku
                 """
             ),
             {
-                "pid": new_product["id"], "delta": payload.stock_quantity,
-                "new_qty": payload.stock_quantity, "uid": admin["id"],
+                "name": payload.name, "desc": payload.description,
+                "price": payload.price, "dprice": payload.discount_price,
+                "cat": payload.category_id, "sku": sku,
+                "stock": payload.stock_quantity, "sizes": payload.sizes,
+                "colors": payload.colors, "images": payload.images,
             },
         )
+        new_product = result.mappings().first()
 
-    db.commit()
+        if payload.stock_quantity > 0:
+            db.execute(
+                text(
+                    """
+                    INSERT INTO inventory_logs
+                        (product_id, change_type, quantity_change, new_quantity, notes, created_by)
+                    VALUES (:pid, 'restock', :delta, :new_qty, 'Initial stock on product creation', :uid)
+                    """
+                ),
+                {
+                    "pid": new_product["id"], "delta": payload.stock_quantity,
+                    "new_qty": payload.stock_quantity, "uid": admin["id"],
+                },
+            )
+
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        raise _product_error(error)
+
     product_dict = dict(new_product)
     product_dict["price"] = float(product_dict["price"])
     return {"message": "Product created", "product": product_dict}
@@ -300,7 +346,29 @@ def update_product(
     update_data = payload.model_dump(exclude_unset=True)
     if not update_data:
         raise HTTPException(status_code=400, detail="No fields to update")
+    if "stock_quantity" in update_data:
+        # Stock changes go through adjust-stock so that each one is logged.
+        raise HTTPException(status_code=400, detail="Change stock with the stock adjustment instead.")
+    for required in ("name", "price", "is_active"):
+        if required in update_data and update_data[required] is None:
+            raise HTTPException(status_code=400, detail=f"{required} cannot be empty")
 
+    current = db.execute(
+        text("SELECT price, discount_price FROM products WHERE id = :pid FOR UPDATE"),
+        {"pid": str(product_id)},
+    ).mappings().first()
+    if not current:
+        db.rollback()
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    # Check the sale price against the price the product will have after this change.
+    price = update_data.get("price", current["price"])
+    sale_price = update_data.get("discount_price", current["discount_price"])
+    if sale_price is not None and sale_price >= price:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="The sale price must be lower than the price.")
+
+    # Column names come from the fixed ProductUpdate fields, never from user input.
     set_parts = []
     params = {"pid": str(product_id)}
     for key, val in update_data.items():
@@ -309,12 +377,13 @@ def update_product(
     set_parts.append("updated_at = NOW()")
 
     sql = f"UPDATE products SET {', '.join(set_parts)} WHERE id = :pid RETURNING id, name, price, stock_quantity"
-    result = db.execute(text(sql), params)
-    updated = result.mappings().first()
-    if not updated:
-        raise HTTPException(status_code=404, detail="Product not found")
+    try:
+        updated = db.execute(text(sql), params).mappings().first()
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        raise _product_error(error)
 
-    db.commit()
     d = dict(updated)
     d["price"] = float(d["price"])
     return {"message": "Product updated", "product": d}

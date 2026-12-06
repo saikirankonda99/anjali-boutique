@@ -67,30 +67,88 @@ class OrderCreate(BaseModel):
 
 # ===== ADMIN SCHEMAS =====
 
+def _clean_options(values: Optional[List[str]]) -> Optional[List[str]]:
+    """Trim sizes or colours, drop blanks and repeats, keep the order given."""
+    if values is None:
+        return None
+    cleaned: List[str] = []
+    for value in values:
+        value = " ".join(str(value).split())
+        if value and value.lower() not in [existing.lower() for existing in cleaned]:
+            cleaned.append(value[:50])
+    return cleaned or None
+
+
 class ProductCreate(BaseModel):
     name: str = Field(min_length=1, max_length=255)
-    description: Optional[str] = None
-    price: Decimal = Field(gt=0)
-    discount_price: Optional[Decimal] = None
+    description: Optional[str] = Field(default=None, max_length=2000)
+    price: Decimal = Field(gt=0, le=1000000)
+    discount_price: Optional[Decimal] = Field(default=None, gt=0)
     category_id: Optional[int] = None
-    sku: Optional[str] = None
-    stock_quantity: int = Field(ge=0, default=0)
+    sku: Optional[str] = Field(default=None, max_length=50)
+    stock_quantity: int = Field(ge=0, le=100000, default=0)
     sizes: Optional[List[str]] = None
     colors: Optional[List[str]] = None
     images: Optional[List[str]] = None
 
+    @field_validator("name")
+    @classmethod
+    def _clean_name(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if not value:
+            raise ValueError("Enter a product name")
+        return value
+
+    @field_validator("description", "sku")
+    @classmethod
+    def _blank_to_none(cls, value: Optional[str]) -> Optional[str]:
+        value = (value or "").strip()
+        return value or None
+
+    @field_validator("sizes", "colors")
+    @classmethod
+    def _clean_lists(cls, value: Optional[List[str]]) -> Optional[List[str]]:
+        return _clean_options(value)
+
+    @model_validator(mode="after")
+    def _sale_price_below_price(self):
+        if self.discount_price is not None and self.discount_price >= self.price:
+            raise ValueError("The sale price must be lower than the price")
+        return self
+
 
 class ProductUpdate(BaseModel):
-    name: Optional[str] = None
-    description: Optional[str] = None
-    price: Optional[Decimal] = None
-    discount_price: Optional[Decimal] = None
+    name: Optional[str] = Field(default=None, max_length=255)
+    description: Optional[str] = Field(default=None, max_length=2000)
+    price: Optional[Decimal] = Field(default=None, gt=0, le=1000000)
+    discount_price: Optional[Decimal] = Field(default=None, gt=0)
     category_id: Optional[int] = None
     stock_quantity: Optional[int] = None
     sizes: Optional[List[str]] = None
     colors: Optional[List[str]] = None
     images: Optional[List[str]] = None
     is_active: Optional[bool] = None
+
+    @field_validator("name")
+    @classmethod
+    def _clean_name(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        value = " ".join(value.split())
+        if not value:
+            raise ValueError("Enter a product name")
+        return value
+
+    @field_validator("description")
+    @classmethod
+    def _blank_to_none(cls, value: Optional[str]) -> Optional[str]:
+        value = (value or "").strip()
+        return value or None
+
+    @field_validator("sizes", "colors")
+    @classmethod
+    def _clean_lists(cls, value: Optional[List[str]]) -> Optional[List[str]]:
+        return _clean_options(value)
 
 
 class StockAdjustment(BaseModel):
