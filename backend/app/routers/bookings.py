@@ -13,14 +13,15 @@ from sqlalchemy.orm import Session
 from app.auth import require_admin
 from app.database import get_db
 from app.rate_limit import limit_requests
-from app.schemas import BOOKING_STATUSES, BookingCreate, BookingUpdate
+from app.schemas import BOOKING_STATUSES, BookingCreate, BookingUpdate, PaymentUpdate
 
 router = APIRouter(tags=["bookings"])
 logger = logging.getLogger(__name__)
 
 BOOKING_COLUMNS = """
     id, booking_number, customer_name, phone, service, quantity, measurements,
-    measure_at_shop, notes, needed_by, status, shop_notes, created_at, updated_at
+    measure_at_shop, notes, needed_by, status, shop_notes, created_at, updated_at,
+    amount, payment_status, payment_method, paid_at
 """
 
 
@@ -182,7 +183,7 @@ def update_booking(
     db: Session = Depends(get_db),
     _: dict = Depends(require_admin),
 ):
-    """Change a booking's status or the shop's own note on it."""
+    """Change a booking's status, the shop's own note on it, or the amount charged."""
     changes = payload.model_dump(exclude_unset=True)
     if not changes:
         raise HTTPException(status_code=400, detail="Nothing to update")
@@ -190,6 +191,16 @@ def update_booking(
         raise HTTPException(status_code=400, detail="Status cannot be empty")
     if "shop_notes" in changes:
         changes["shop_notes"] = (changes["shop_notes"] or "").strip() or None
+    if "amount" in changes and changes["amount"] is None:
+        paid = db.execute(
+            text("SELECT payment_status FROM service_bookings WHERE id = :id"),
+            {"id": str(booking_id)},
+        ).scalar_one_or_none()
+        if paid == "paid":
+            raise HTTPException(
+                status_code=400,
+                detail="This booking is marked paid. Mark it not paid before clearing the amount.",
+            )
 
     # Column names come from the fixed BookingUpdate fields, never from user input.
     assignments = ", ".join(f"{column} = :{column}" for column in changes)
@@ -210,3 +221,67 @@ def update_booking(
         raise HTTPException(status_code=404, detail="Booking not found")
     db.commit()
     return {"booking": dict(row)}
+
+
+@router.patch("/admin/bookings/{booking_id}/payment")
+def update_booking_payment(
+    booking_id: UUID,
+    payload: PaymentUpdate,
+    db: Session = Depends(get_db),
+    _: dict = Depends(require_admin),
+):
+    """Mark a booking as paid or not paid. The amount has to be filled in first."""
+    current = db.execute(
+        text("SELECT amount FROM service_bookings WHERE id = :id FOR UPDATE"),
+        {"id": str(booking_id)},
+    ).mappings().first()
+    if current is None:
+        db.rollback()
+        raise HTTPException(status_code=404, detail="Booking not found")
+    if payload.paid and current["amount"] is None:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="Enter the amount for this booking first, then mark it paid.")
+
+    row = db.execute(
+        text(
+            f"""
+            UPDATE service_bookings
+            SET payment_status = :status,
+                payment_method = :method,
+                paid_at = CASE
+                    WHEN :paid THEN coalesce(paid_at, now())
+                    ELSE NULL
+                END,
+                updated_at = now()
+            WHERE id = :id
+            RETURNING {BOOKING_COLUMNS}
+            """
+        ),
+        {
+            "status": "paid" if payload.paid else "unpaid",
+            "method": payload.method if payload.paid else None,
+            "paid": payload.paid,
+            "id": str(booking_id),
+        },
+    ).mappings().first()
+    db.commit()
+    return {"booking": dict(row)}
+
+
+@router.delete("/admin/bookings/{booking_id}")
+def delete_booking(
+    booking_id: UUID,
+    db: Session = Depends(get_db),
+    admin: dict = Depends(require_admin),
+):
+    """Remove a booking for good. Meant for test bookings, spam and mistakes."""
+    row = db.execute(
+        text("DELETE FROM service_bookings WHERE id = :id RETURNING booking_number"),
+        {"id": str(booking_id)},
+    ).mappings().first()
+    if row is None:
+        db.rollback()
+        raise HTTPException(status_code=404, detail="Booking not found")
+    db.commit()
+    logger.info("Booking %s deleted by %s", row["booking_number"], admin["email"])
+    return {"message": "Booking deleted", "booking_number": row["booking_number"]}

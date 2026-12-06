@@ -26,6 +26,11 @@ class TokenResponse(BaseModel):
     user: dict
 
 
+class GoogleLogin(BaseModel):
+    # The signed sign-in token Google hands to the browser.
+    credential: str = Field(min_length=20, max_length=5000)
+
+
 class UserOut(BaseModel):
     id: UUID
     email: EmailStr
@@ -239,6 +244,8 @@ class BookingCreate(BaseModel):
 class BookingUpdate(BaseModel):
     status: Optional[str] = None
     shop_notes: Optional[str] = Field(default=None, max_length=1000)
+    # What the shop charges for the work. Customers never see it.
+    amount: Optional[Decimal] = Field(default=None, ge=0, le=1000000)
 
     @field_validator("status")
     @classmethod
@@ -262,3 +269,91 @@ class OrderStatusUpdate(BaseModel):
         if value not in ORDER_STATUSES:
             raise ValueError("Unknown status")
         return value
+
+
+# ===== PAYMENT TRACKING SCHEMAS =====
+
+PAYMENT_METHODS = ["cash", "upi", "card", "bank"]
+
+
+class PaymentUpdate(BaseModel):
+    """Mark an order or a booking as paid or not paid."""
+    paid: bool
+    method: Optional[str] = None
+
+    @field_validator("method")
+    @classmethod
+    def _known_method(cls, value: Optional[str]) -> Optional[str]:
+        if value is not None and value not in PAYMENT_METHODS:
+            raise ValueError("Choose how it was paid")
+        return value
+
+    @model_validator(mode="after")
+    def _method_when_paid(self):
+        if self.paid and self.method is None:
+            raise ValueError("Choose how it was paid")
+        return self
+
+
+# ===== ORDERS THE SHOP ENTERS BY HAND =====
+
+class ShopOrderItem(BaseModel):
+    product_id: UUID
+    quantity: int = Field(ge=1, le=100)
+    size: Optional[str] = Field(default=None, max_length=50)
+    color: Optional[str] = Field(default=None, max_length=50)
+
+    @field_validator("size", "color")
+    @classmethod
+    def _blank_to_none(cls, value: Optional[str]) -> Optional[str]:
+        value = (value or "").strip()
+        return value or None
+
+
+class ShopOrderCreate(BaseModel):
+    """An order taken by phone, on WhatsApp or over the counter."""
+    customer_name: str = Field(min_length=2, max_length=100)
+    phone: Optional[str] = Field(default=None, max_length=20)
+    address: Optional[str] = Field(default=None, max_length=500)
+    items: List[ShopOrderItem] = Field(min_length=1, max_length=30)
+    handed_over: bool = False
+    paid: bool = False
+    method: Optional[str] = None
+
+    @field_validator("customer_name")
+    @classmethod
+    def _clean_name(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if len(value) < 2:
+            raise ValueError("Enter the customer's name")
+        return value
+
+    @field_validator("phone")
+    @classmethod
+    def _clean_phone(cls, value: Optional[str]) -> Optional[str]:
+        value = (value or "").strip()
+        if not value:
+            return None
+        digits = "".join(ch for ch in value if ch.isdigit())
+        if not 7 <= len(digits) <= 15:
+            raise ValueError("Enter a valid phone number, or leave it empty")
+        return ("+" if value.startswith("+") else "") + digits
+
+    @field_validator("address")
+    @classmethod
+    def _clean_address(cls, value: Optional[str]) -> Optional[str]:
+        value = (value or "").strip()
+        return value or None
+
+    @field_validator("method")
+    @classmethod
+    def _known_method(cls, value: Optional[str]) -> Optional[str]:
+        if value is not None and value not in PAYMENT_METHODS:
+            raise ValueError("Choose how it was paid")
+        return value
+
+    @model_validator(mode="after")
+    def _method_when_paid(self):
+        if self.paid and self.method is None:
+            raise ValueError("Choose how it was paid")
+        return self

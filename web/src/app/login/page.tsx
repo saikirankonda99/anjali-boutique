@@ -9,6 +9,7 @@ import { Bangles, Jhumka, SpinningButton } from "@/components/BoutiqueObjects";
 import { Mandala, Toranam } from "@/components/Motifs";
 import { login } from "@/lib/api";
 import { useAuthStore } from "@/lib/store";
+import GoogleButton from "@/components/GoogleButton";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -73,6 +74,7 @@ export default function LoginPage() {
             {error}
           </p>
         )}
+        <GoogleButton onError={setError} />
         <form onSubmit={handleSubmit} className="space-y-5">
             <div>
               <label htmlFor="email" className="field-label">Email</label>
