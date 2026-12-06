@@ -451,3 +451,44 @@ def adjust_stock(
         "new_quantity": new_quantity,
         "change": payload.quantity_change,
     }
+
+
+@router.delete("/products/{product_id}")
+def delete_product(
+    product_id: UUID,
+    db: Session = Depends(get_db),
+    admin: dict = Depends(require_admin),
+):
+    """Remove a product for good. A product that has been ordered can only be hidden."""
+    product = db.execute(
+        text("SELECT id, name FROM products WHERE id = :pid FOR UPDATE"),
+        {"pid": str(product_id)},
+    ).mappings().first()
+    if not product:
+        db.rollback()
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    ordered = db.execute(
+        text("SELECT 1 FROM order_items WHERE product_id = :pid LIMIT 1"),
+        {"pid": str(product_id)},
+    ).first()
+    if ordered:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="This product is part of past orders, so it cannot be deleted. Hide it from the shop instead.",
+        )
+
+    try:
+        db.execute(text("DELETE FROM cart_items WHERE product_id = :pid"), {"pid": str(product_id)})
+        db.execute(text("DELETE FROM inventory_logs WHERE product_id = :pid"), {"pid": str(product_id)})
+        db.execute(text("DELETE FROM products WHERE id = :pid"), {"pid": str(product_id)})
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="This product is still in use, so it cannot be deleted. Hide it from the shop instead.",
+        )
+    logger.info("Product %s deleted by %s", product["name"], admin["email"])
+    return {"message": "Product deleted", "name": product["name"]}

@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 // The pages the shop works from, shown at the top of each.
-export default function ShopDeskTabs({ current }: { current: "bookings" | "orders" | "products" }) {
+export default function ShopDeskTabs({ current }: { current: "bookings" | "orders" | "products" | "payments" }) {
   const tab = (active: boolean) =>
     `flex-1 border-b-[3px] px-1 py-3 text-center text-[0.95rem] font-semibold leading-tight sm:flex-none sm:px-6 sm:text-base ${
       active ? "border-arakku text-arakku" : "border-transparent text-muted hover:text-ink"
@@ -19,6 +19,9 @@ export default function ShopDeskTabs({ current }: { current: "bookings" | "order
       </Link>
       <Link href="/admin/products" aria-current={current === "products" ? "page" : undefined} className={tab(current === "products")}>
         Products
+      </Link>
+      <Link href="/admin/payments" aria-current={current === "payments" ? "page" : undefined} className={tab(current === "payments")}>
+        Payments
       </Link>
     </nav>
   );

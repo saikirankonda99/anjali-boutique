@@ -75,6 +75,13 @@ export const login = (email: string, password: string) =>
 
 export const register = (email: string, password: string, name: string, phone?: string) =>
   api.post<{ access_token: string; user: User }>("/auth/register", { email, password, name, phone }).then((r) => r.data);
+
+export const loginWithGoogle = (credential: string) =>
+  api.post<{ access_token: string; user: User }>("/auth/google", { credential }).then((r) => r.data);
+
+export const getAuthConfig = () =>
+  api.get<{ google_client_id: string | null }>("/auth/config").then((r) => r.data);
+
 // Order types
 export interface OrderItem {
   product_name: string;
@@ -156,6 +163,10 @@ export interface Booking {
   shop_notes: string | null;
   created_at: string;
   updated_at: string;
+  amount: number | string | null;
+  payment_status: "paid" | "unpaid";
+  payment_method: string | null;
+  paid_at: string | null;
 }
 
 export const createBooking = (data: BookingRequest) =>
@@ -187,8 +198,17 @@ export const getBookingStatus = (bookingNumber: string, phone: string) =>
     })
     .then((r) => r.data.booking);
 
-export const updateBooking = (id: string, changes: { status?: string; shop_notes?: string }) =>
-  api.patch<{ booking: Booking }>(`/admin/bookings/${id}`, changes).then((r) => r.data);
+export const updateBooking = (
+  id: string,
+  changes: { status?: string; shop_notes?: string; amount?: number | null },
+) => api.patch<{ booking: Booking }>(`/admin/bookings/${id}`, changes).then((r) => r.data);
+
+export const setBookingPayment = (id: string, paid: boolean, method?: string) =>
+  api
+    .patch<{ booking: Booking }>(`/admin/bookings/${id}/payment`, { paid, method: paid ? method : undefined })
+    .then((r) => r.data);
+
+export const deleteBooking = (id: string) => api.delete(`/admin/bookings/${id}`).then((r) => r.data);
 
 // Product orders, as the shop sees them
 export interface ShopOrderItem {
@@ -211,6 +231,10 @@ export interface ShopOrder {
   customer_email: string | null;
   shipping_address: Partial<ShippingAddress> | null;
   items: ShopOrderItem[];
+  payment_status: "paid" | "unpaid";
+  payment_method: string | null;
+  paid_at: string | null;
+  source: "website" | "shop";
 }
 
 export const getAdminOrders = (status?: string, search?: string) =>
@@ -222,6 +246,47 @@ export const getAdminOrders = (status?: string, search?: string) =>
 
 export const updateOrderStatus = (id: string, status: string) =>
   api.patch<{ order: ShopOrder }>(`/admin/orders/${id}`, { status }).then((r) => r.data);
+
+export const setOrderPayment = (id: string, paid: boolean, method?: string) =>
+  api
+    .patch<{ order: ShopOrder }>(`/admin/orders/${id}/payment`, { paid, method: paid ? method : undefined })
+    .then((r) => r.data);
+
+export const deleteOrder = (id: string) => api.delete(`/admin/orders/${id}`).then((r) => r.data);
+
+export interface ShopOrderRequest {
+  customer_name: string;
+  phone?: string;
+  address?: string;
+  items: { product_id: string; quantity: number; size?: string; color?: string }[];
+  handed_over: boolean;
+  paid: boolean;
+  method?: string;
+}
+
+export const createShopOrder = (data: ShopOrderRequest) =>
+  api.post<{ order: ShopOrder }>("/admin/orders", data).then((r) => r.data);
+
+// Money the shop has marked as received
+export interface ReceivedPayment {
+  kind: "order" | "booking";
+  id: string;
+  number: string;
+  customer_name: string | null;
+  amount: number | string;
+  method: string | null;
+  paid_at: string;
+}
+
+export interface PaymentsOverview {
+  today: { total: number | string; payments: number };
+  month: { total: number | string; payments: number };
+  by_method: { method: string | null; total: number | string; payments: number }[];
+  to_collect: { total: number | string; orders: number; bookings: number };
+  recent: ReceivedPayment[];
+}
+
+export const getPayments = () => api.get<PaymentsOverview>("/admin/payments").then((r) => r.data);
 
 // Products, as the shop manages them
 export interface ShopProduct extends Product {
@@ -247,6 +312,8 @@ export const createProduct = (data: ProductDetails & { sku?: string; stock_quant
 
 export const updateProduct = (id: string, changes: Partial<ProductDetails> & { is_active?: boolean }) =>
   api.put(`/admin/products/${id}`, changes).then((r) => r.data);
+
+export const deleteProduct = (id: string) => api.delete(`/admin/products/${id}`).then((r) => r.data);
 
 export const adjustStock = (id: string, quantityChange: number, notes?: string) =>
   api

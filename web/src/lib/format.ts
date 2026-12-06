@@ -52,3 +52,15 @@ export function whatsappLink(phone: string, message: string): string {
 export function motifColor(colors: CategoryColors): string {
   return colors.text === "#fffdf9" ? "#ecc96a" : colors.border;
 }
+
+// How a payment was made, in the words the shop uses.
+export const PAYMENT_METHODS = [
+  { id: "cash", label: "Cash" },
+  { id: "upi", label: "UPI" },
+  { id: "card", label: "Card" },
+  { id: "bank", label: "Bank transfer" },
+] as const;
+
+export function paymentMethodLabel(id: string | null | undefined): string {
+  return PAYMENT_METHODS.find((method) => method.id === id)?.label ?? "Other";
+}

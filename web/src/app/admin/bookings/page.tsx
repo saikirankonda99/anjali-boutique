@@ -4,11 +4,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MessageCircle, Phone } from "lucide-react";
-import { apiErrorMessage, getAdminBookings, updateBooking, type Booking } from "@/lib/api";
+import {
+  apiErrorMessage,
+  deleteBooking,
+  getAdminBookings,
+  setBookingPayment,
+  updateBooking,
+  type Booking,
+} from "@/lib/api";
 import { useAuthStore } from "@/lib/store";
 import { BOOKING_STATUSES, findService, statusLabel } from "@/lib/tailoring";
 import { formatShortDate, whatsappLink } from "@/lib/format";
 import ShopDeskTabs from "@/components/ShopDeskTabs";
+import { DeleteControl, PaymentBox } from "@/components/ShopDeskTools";
 
 // The message WhatsApp opens with. The shop can edit it before sending.
 function whatsappMessage(booking: Booking, serviceName: string): string {
@@ -41,14 +49,48 @@ function BookingCard({ booking }: { booking: Booking }) {
   const [shopNotes, setShopNotes] = useState(booking.shop_notes ?? "");
   const [error, setError] = useState("");
 
+  const [amountText, setAmountText] = useState(booking.amount != null ? String(Number(booking.amount)) : "");
+
+  const refresh = () => {
+    setError("");
+    queryClient.invalidateQueries({ queryKey: ["admin-bookings"] });
+    queryClient.invalidateQueries({ queryKey: ["admin-payments"] });
+  };
+  const failed = (fallback: string) => (err: unknown) => setError(apiErrorMessage(err, fallback));
+
   const mutation = useMutation({
-    mutationFn: (changes: { status?: string; shop_notes?: string }) => updateBooking(booking.id, changes),
-    onSuccess: () => {
-      setError("");
-      queryClient.invalidateQueries({ queryKey: ["admin-bookings"] });
-    },
-    onError: (err: unknown) => setError(apiErrorMessage(err, "The change was not saved. Try again.")),
+    mutationFn: (changes: { status?: string; shop_notes?: string; amount?: number | null }) =>
+      updateBooking(booking.id, changes),
+    onSuccess: refresh,
+    onError: failed("The change was not saved. Try again."),
   });
+  const payment = useMutation({
+    mutationFn: (change: { paid: boolean; method?: string }) => setBookingPayment(booking.id, change.paid, change.method),
+    onSuccess: refresh,
+    onError: failed("The payment was not saved. Try again."),
+  });
+  const removal = useMutation({
+    mutationFn: () => deleteBooking(booking.id),
+    onSuccess: refresh,
+    onError: failed("The booking was not deleted. Try again."),
+  });
+
+  const paid = booking.payment_status === "paid";
+  const savedAmount = booking.amount != null ? String(Number(booking.amount)) : "";
+  const amountChanged = amountText.trim() !== savedAmount;
+  const saveAmount = () => {
+    const text = amountText.trim();
+    if (text === "") {
+      mutation.mutate({ amount: null });
+      return;
+    }
+    const value = Number(text);
+    if (!Number.isFinite(value) || value < 0) {
+      setError("Enter the amount in rupees, numbers only.");
+      return;
+    }
+    mutation.mutate({ amount: value });
+  };
 
   const measured = service?.measurements.filter((field) => booking.measurements[field.key] !== undefined) ?? [];
   const notesChanged = shopNotes.trim() !== (booking.shop_notes ?? "");
@@ -167,6 +209,54 @@ function BookingCard({ booking }: { booking: Booking }) {
             </button>
           )}
         </div>
+      </div>
+
+      <div className="mt-4 grid gap-4 border-t border-thread pt-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor={`amount-${booking.id}`} className="field-label">
+            Amount for this work <span className="font-normal text-muted">(rupees, customers do not see this)</span>
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <input
+              id={`amount-${booking.id}`}
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="any"
+              value={amountText}
+              disabled={paid}
+              onChange={(e) => setAmountText(e.target.value)}
+              placeholder="0"
+              className="field w-auto min-w-[8rem] flex-1 disabled:bg-thread/40"
+            />
+            {amountChanged && !paid && (
+              <button type="button" disabled={mutation.isPending} onClick={saveAmount} className="btn btn-primary">
+                Save amount
+              </button>
+            )}
+          </div>
+        </div>
+        <PaymentBox
+          id={booking.id}
+          paid={paid}
+          method={booking.payment_method}
+          paidAt={booking.paid_at}
+          amount={booking.amount}
+          busy={payment.isPending}
+          blockedReason={booking.amount == null ? "Save the amount first, then mark it paid." : undefined}
+          onChange={(nowPaid, method) => payment.mutate({ paid: nowPaid, method })}
+        />
+      </div>
+
+      <div className="mt-4 border-t border-thread pt-4">
+        <DeleteControl
+          label="Delete this booking"
+          question={`Delete booking ${booking.booking_number}?`}
+          detail="It is removed for good and cannot be brought back. Use this for test bookings, spam and mistakes. For a real booking the customer no longer wants, set the status to Cancelled instead."
+          confirmLabel="Delete the booking"
+          busy={removal.isPending}
+          onDelete={() => removal.mutate()}
+        />
       </div>
 
       {error && (

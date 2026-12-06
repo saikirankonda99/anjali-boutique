@@ -7,6 +7,7 @@ import {
   adjustStock,
   apiErrorMessage,
   createProduct,
+  deleteProduct,
   getAdminProducts,
   getCategories,
   updateProduct,
@@ -16,6 +17,7 @@ import {
 import { formatINR } from "@/lib/format";
 import { useAuthStore } from "@/lib/store";
 import ShopDeskTabs from "@/components/ShopDeskTabs";
+import { DeleteControl } from "@/components/ShopDeskTools";
 
 // "S, M, L" in a text box becomes ["S", "M", "L"].
 function splitList(text: string): string[] {
@@ -263,6 +265,16 @@ function ProductRow({ product, categories }: { product: ShopProduct; categories:
     onError: (err: unknown) => setError(apiErrorMessage(err, "The change was not saved. Try again.")),
   });
 
+  const removal = useMutation({
+    mutationFn: () => deleteProduct(product.id),
+    onSuccess: () => {
+      setError("");
+      queryClient.invalidateQueries({ queryKey: ["admin-products"] });
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+    },
+    onError: (err: unknown) => setError(apiErrorMessage(err, "The product was not deleted. Try again.")),
+  });
+
   const onSale = product.discount_price != null;
   const soldOut = product.stock_quantity <= 0;
 
@@ -325,6 +337,19 @@ function ProductRow({ product, categories }: { product: ShopProduct; categories:
           ) : (
             <StockForm product={product} onDone={() => setPanel("")} />
           )}
+        </div>
+      )}
+
+      {panel === "" && (
+        <div className="mt-4 border-t border-thread pt-4">
+          <DeleteControl
+            label="Delete this product"
+            question={`Delete "${product.name}"?`}
+            detail="It is removed for good and cannot be brought back. A product that customers have already ordered cannot be deleted; hide it from the shop instead."
+            confirmLabel="Delete the product"
+            busy={removal.isPending}
+            onDelete={() => removal.mutate()}
+          />
         </div>
       )}
 
