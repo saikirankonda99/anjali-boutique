@@ -1,6 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { MapPin, MessageCircle, Phone } from "lucide-react";
+import { SHOP, SHOP_MAP_LINK, SHOP_WHATSAPP_LINK } from "@/lib/shop";
 import { getProducts, getCategories } from "@/lib/api";
 import Link from "next/link";
 import ProductCard from "@/components/ProductCard";
@@ -284,6 +286,51 @@ export default function HomePage() {
             </Reveal>
           ))}
         </dl>
+      </section>
+
+      {/* Where the shop is */}
+      <section id="visit" className="mx-auto max-w-6xl scroll-mt-24 px-4 pt-16 sm:pt-24">
+        <Reveal>
+          <div className="overflow-hidden rounded-2xl border border-thread bg-white">
+            <div className="h-1.5 bg-gradient-to-r from-arakku via-zari to-leaf" />
+            <div className="grid gap-8 p-6 sm:p-10 md:grid-cols-[1.2fr_1fr] md:items-center">
+              <div>
+                <h2 className="font-display text-4xl sm:text-5xl">Visit the shop</h2>
+                <p className="mt-3 max-w-md text-lg text-muted">
+                  Come in to be measured, to try something on, or to collect your stitching.
+                </p>
+                <address className="mt-6 text-lg not-italic leading-relaxed">
+                  <span className="block font-semibold">{SHOP.name}</span>
+                  {SHOP.addressLines.map((line) => (
+                    <span key={line} className="block">{line}</span>
+                  ))}
+                </address>
+                <dl className="mt-5 text-lg leading-relaxed">
+                  <dt className="font-semibold">Open</dt>
+                  {SHOP.hours.map((row) => (
+                    <dd key={row.days}>
+                      {row.days}, {row.time}
+                    </dd>
+                  ))}
+                </dl>
+              </div>
+              <div className="flex flex-col gap-3">
+                <a href={`tel:${SHOP.phoneLink}`} className="btn btn-primary py-3.5 text-lg">
+                  <Phone size={20} aria-hidden="true" /> Call {SHOP.phoneDisplay}
+                </a>
+                <a href={SHOP_WHATSAPP_LINK} target="_blank" rel="noopener noreferrer" className="btn bg-leaf py-3.5 text-lg text-cotton hover:bg-leaf-deep">
+                  <MessageCircle size={20} aria-hidden="true" /> Message on WhatsApp
+                </a>
+                <a href={SHOP_MAP_LINK} target="_blank" rel="noopener noreferrer" className="btn btn-outline py-3.5 text-lg">
+                  <MapPin size={20} aria-hidden="true" /> Open in Google Maps
+                </a>
+                <a href={`mailto:${SHOP.email}`} className="break-all text-center text-muted underline-offset-2 hover:underline">
+                  {SHOP.email}
+                </a>
+              </div>
+            </div>
+          </div>
+        </Reveal>
       </section>
     </div>
   );
