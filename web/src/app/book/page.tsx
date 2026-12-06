@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Check } from "lucide-react";
 import { apiErrorMessage, createBooking } from "@/lib/api";
 import { TAILORING_SERVICES, findService } from "@/lib/tailoring";
+import PageBanner from "@/components/PageBanner";
 
 // Today's date in the customer's own time zone, as YYYY-MM-DD.
 function today(): string {
@@ -135,12 +136,14 @@ export default function BookTailoringPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10">
-      <h1 className="font-display text-4xl sm:text-5xl">Book tailoring</h1>
-      <p className="mt-3 max-w-xl text-lg leading-relaxed text-muted">
+    <>
+    <PageBanner title="Book tailoring">
+      <p>
         Tell the shop what you need before you come. It takes about two minutes, and you do not
         need an account.
       </p>
+    </PageBanner>
+    <div className="mx-auto max-w-3xl px-4 pb-10 pt-4">
 
       <p className="mt-3 text-muted">
         Already booked?{" "}
@@ -356,5 +359,6 @@ export default function BookTailoringPage() {
         )}
       </form>
     </div>
+    </>
   );
 }

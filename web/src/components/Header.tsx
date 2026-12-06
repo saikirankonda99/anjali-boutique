@@ -53,6 +53,16 @@ export default function Header() {
     setMenuOpen(false);
   };
 
+  // On the home page the header floats over the hero until the page is scrolled.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  const overHero = pathname === "/" && !scrolled && !menuOpen;
+
   const signedIn = mounted && !!user;
   // The shop's own account also gets a link to its bookings and orders.
   const navLinks =
@@ -62,15 +72,21 @@ export default function Header() {
   const firstName = user?.name?.split(" ")[0] ?? "";
 
   return (
-    <header className="sticky top-0 z-50 border-b border-thread bg-cotton">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-        <Link href="/" className="font-display text-[1.45rem] leading-none text-arakku sm:text-2xl">
+    <header
+      className={`sticky top-0 z-50 border-b transition-colors duration-300 ${
+        overHero
+          ? "border-transparent bg-transparent text-cotton"
+          : "border-thread bg-[#fbf4e6]/95 text-ink shadow-[0_8px_30px_-18px_rgb(42_10_16/0.45)] backdrop-blur"
+      }`}
+    >
+      <div className="mx-auto flex h-[4.25rem] max-w-6xl items-center justify-between gap-4 px-4">
+        <Link href="/" className={`font-display text-[1.45rem] leading-none sm:text-2xl ${overHero ? "text-cotton" : "text-arakku"}`}>
           Anjali Boutique
         </Link>
 
         <nav aria-label="Main" className="hidden items-center gap-6 text-[0.95rem] font-medium md:flex">
           {navLinks.map((link) => (
-            <Link key={link.href} href={link.href} className="hover:text-arakku hover:underline">
+            <Link key={link.href} href={link.href} className={`underline-offset-4 hover:underline ${overHero ? "hover:text-turmeric" : "hover:text-arakku"}`}>
               {link.label}
             </Link>
           ))}
@@ -79,7 +95,7 @@ export default function Header() {
         <div className="flex items-center gap-1 sm:gap-3">
           {signedIn ? (
             <div className="hidden items-center gap-3 md:flex">
-              <span className="text-sm text-muted">Hi, {firstName}</span>
+              <span className={`text-sm ${overHero ? "text-cotton/80" : "text-muted"}`}>Hi, {firstName}</span>
               <button onClick={handleLogout} className="text-sm font-medium underline hover:text-arakku">
                 Log out
               </button>
@@ -93,7 +109,7 @@ export default function Header() {
           <Link
             href="/cart"
             aria-label={itemCount > 0 ? `Cart, ${itemCount} items` : "Cart"}
-            className="relative flex h-11 w-11 items-center justify-center rounded-md hover:bg-thread/50"
+            className={`relative flex h-11 w-11 items-center justify-center rounded-md ${overHero ? "hover:bg-cotton/15" : "hover:bg-thread/50"}`}
           >
             <ShoppingBag size={22} />
             {mounted && itemCount > 0 && (
@@ -109,7 +125,7 @@ export default function Header() {
             aria-expanded={menuOpen}
             aria-controls="phone-menu"
             aria-label={menuOpen ? "Close menu" : "Open menu"}
-            className="flex h-11 w-11 items-center justify-center rounded-md hover:bg-thread/50 md:hidden"
+            className={`flex h-11 w-11 items-center justify-center rounded-md md:hidden ${overHero ? "hover:bg-cotton/15" : "hover:bg-thread/50"}`}
           >
             {menuOpen ? <X size={24} /> : <Menu size={24} />}
           </button>
@@ -117,7 +133,7 @@ export default function Header() {
       </div>
 
       {menuOpen && (
-        <nav id="phone-menu" aria-label="Main" className="border-t border-thread bg-cotton md:hidden">
+        <nav id="phone-menu" aria-label="Main" className="border-t border-thread bg-[#fbf4e6] md:hidden">
           <ul className="mx-auto max-w-6xl px-4 py-2">
             {navLinks.map((link) => (
               <li key={link.href} className="border-b border-thread">

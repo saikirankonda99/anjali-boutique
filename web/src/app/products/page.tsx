@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import ProductCard from "@/components/ProductCard";
+import PageBanner from "@/components/PageBanner";
 
 function ProductsContent() {
   const searchParams = useSearchParams();
@@ -32,20 +33,22 @@ function ProductsContent() {
   const title = activeCategory?.name ?? "The collection";
 
   const chip = (active: boolean) =>
-    `shrink-0 rounded-md border-[1.5px] px-4 py-2 text-sm font-medium ${
+    `shrink-0 rounded-full border-[1.5px] px-5 py-2 text-sm font-semibold transition-colors ${
       active
-        ? "border-arakku bg-arakku text-cotton"
-        : "border-thread bg-white hover:border-ink"
+        ? "border-arakku bg-arakku text-cotton shadow-md"
+        : "border-thread bg-white hover:border-arakku hover:text-arakku"
     }`;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
-      <h1 className="font-display text-4xl sm:text-5xl">{title}</h1>
+    <>
+    <PageBanner title={title}>
       {!isLoading && !isError && (
-        <p className="mt-2 text-muted">
-          {filtered.length} {filtered.length === 1 ? "piece" : "pieces"}
+        <p>
+          {filtered.length} {filtered.length === 1 ? "piece" : "pieces"} to choose from
         </p>
       )}
+    </PageBanner>
+    <div className="mx-auto max-w-6xl px-4 pb-10 pt-2">
 
       {/* Category filter: scrolls sideways on phones */}
       <nav aria-label="Categories" className="-mx-4 mt-6 overflow-x-auto px-4">
@@ -88,7 +91,7 @@ function ProductsContent() {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-6 lg:grid-cols-4">
             {filtered.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
@@ -96,6 +99,7 @@ function ProductsContent() {
         )}
       </div>
     </div>
+    </>
   );
 }
 
